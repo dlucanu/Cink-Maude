@@ -1,0 +1,18 @@
+mod STATE is including INTEGER + PL-ID .
+  sort State .
+  sort Value .
+  subsort Boolean Integer < Value .
+  
+  op _|->_ : List{Id} Integer -> State [prec 0] .
+  op .State : -> State .
+  op _&_ : State State -> State [assoc comm id: .State format(d s s d)] .
+  op _(_) : State Id -> [Integer] [prec 0] .        --- lookup
+  op _[_/_] : State Integer Id -> State [prec 0] .  --- update
+
+  var Sigma : State .  var X X' : Id .  var Xl : List{Id} .  var I I' : Value .
+
+  eq (Sigma & X |-> I)(X) = I .
+  eq (Sigma &  X |-> I)[I' / X ] = (Sigma & X |-> I') .
+  eq (X,X',Xl) |-> I = X |-> I & X' |-> I & Xl |-> I .
+  eq .List{Bottom} |-> I = .State .
+endm

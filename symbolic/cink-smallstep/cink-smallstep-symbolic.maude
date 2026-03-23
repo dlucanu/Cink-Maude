@@ -1,0 +1,82 @@
+in ../../pl-builtins.maude
+in ../../smt-pl.maude
+in ../../cink-syntax.maude
+in ../../array.maude
+in ../../state.maude
+
+in cink-semantics-smallstep-symbolic
+
+*** in ../cink-programs.maude
+
+mod TEST is including CINK-SEMANTICS-SMALLSTEP .
+  ops sum sum1 wh test1 test2 : -> Stmt .
+
+  eq sum =
+   int s ;
+---   scanf("%d",& n) ;
+   s = 0 ;
+   while (!(n <= 0)) {
+     s = s + n ;
+     n = n - 1 ;
+   }
+   .
+  var N : PLInt .
+
+  eq wh =
+    int i ;
+    i = 0 ;
+    while (i <= n) {
+      i = i + 1 ;
+    }
+  .
+
+  eq sum1 =
+   int s ;
+---   scanf("%d",& n) ;
+--- n = N ;
+   s = 0 ;
+   while (!(n <= 0)) {
+     s = s + n ;
+     n = n - 1 ;
+   }
+   .
+
+  eq test1 =
+    int y ;
+    if (2 <= x)
+      y = 2 / x ;
+    else
+      y = 0 ;
+    .
+endm
+
+rew * < test1 > < x |-> N  > < (true).Boolean  > .
+
+search * < test1 > < x |-> N  > < (true).Boolean  > =>! Cfg:ExtendedConfiguration .
+
+*** rew * < sum1 > < n |-> N:PLInt > < (true).Boolean > .
+
+*** search [20,10000] * < sum1 > < n |-> N > < (true).Boolean > =>! Cfg:ExtendedConfiguration .
+
+*** search * < sum1 > < n |-> N > < 2assert(N >Int 0 andBool N <=Int 4) > =>! Cfg:ExtendedConfiguration .
+
+*** search [4,1000] * < wh > < n |-> N > < (true).Boolean > =>! Cfg:ExtendedConfiguration .
+eof
+
+*** rewrite [5] * < sum > < .State > < true > .
+
+*** eof
+
+*** search [, 125] * < sum > < n |-> N > < N >Int 0 > =>! Cfg:ExtendedConfiguration .
+
+ search * < sum > < n |-> N > < 2assert(N >Int 0 andBool N <=Int 4) > =>! Cfg:ExtendedConfiguration .
+
+*** search graph
+*** show search graph .
+
+
+*** show path 99 .
+
+*** show path 2 .
+
+*** quit

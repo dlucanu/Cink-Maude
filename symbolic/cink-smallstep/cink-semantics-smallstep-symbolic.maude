@@ -1,0 +1,383 @@
+set include BOOL off .
+
+mod CINK-CONFIGURATIONS-SMALLSTEP is including CINK-SYNTAX + STATE + INTEGER + SMT-CONV .
+
+  sorts Configuration ExtendedConfiguration .
+  subsort Configuration < ExtendedConfiguration .
+  sort Assert .
+  subsort Boolean < Assert .
+***(
+  op <_,_,_> : Exp State Assert -> Configuration . ***[format (nr n++i nir n--i nr d)] .
+  op <_,_,_> : StmtList State Assert -> Configuration . *** [format (nr n++i nir ni-- nr d)] .
+***)
+
+  op <_> : Exp -> Configuration [format (nr n++i n--ir d)] .
+  op <_> : StmtList -> Configuration [format (nr n++i n--ir d)] .
+  op <_> : State -> Configuration [format (nr n++i n--ir d)] .
+
+  op <_> : Assert -> Configuration [format (nr n++i n--ir d)] .
+
+  op _ _ : Configuration Configuration -> Configuration [prec 78 assoc comm] .
+  
+  op o_ : Configuration -> ExtendedConfiguration [prec 80] .   --- one step
+  op *_ : Configuration -> ExtendedConfiguration [prec 80] .   --- all steps
+  var Cfg Cfg' : Configuration .
+ crl * Cfg => * Cfg' if o Cfg => Cfg' .
+
+  op skip : -> Stmt .
+
+  var E : Exp .
+  var P : Boolean .
+
+***(
+  Translate a CinK expression into a Boolean assertion at meta-level.
+***)
+  op 2assert : Exp -> Boolean [strat(0)] .
+  op 2integer : Exp -> Integer [strat(0)] .
+  eq 2assert(E) = downTerm(2smt(upTerm(E)), (true).Boolean) .
+  eq 2integer(E) = downTerm(2smt(upTerm(E)), (0).Integer) .
+
+***(
+  Checks the satisfiability of an assertion
+***)
+  op isSat : Boolean -> Bool .
+  op smtModule : -> Module [memo] .
+  eq smtModule = upModule('INTEGER, (false).Bool) .
+   eq isSat(P) = metaCheck(smtModule, 2smt(upTerm(P))) .
+
+endm
+
+mod CINK-SEMANTICS-SMALLSTEP is including CINK-CONFIGURATIONS-SMALLSTEP + INTEGER .
+  protecting META-LEVEL .
+  protecting INT .
+
+  subsort Value < Exp .
+  
+  var X : Id .  vars Sigma Sigma' : State .  vars I I1 I2 : PLInt .  var Xl : List{Id} .
+  vars A A' A1 A1' A2 A2' : Exp .  vars S S' S1 S1' S2 : Stmt . vars Ss Ss' : StmtList .
+  vars V V1 V2 : Value .   vars B B' B'' B1 B2 : PLBool .
+  vars PC PC' PC1 PC2 : Assert .  *** for path conditions
+
+  vars T T1 T2 T' : Term .
+  var CONST : Constant .
+  var VAR : Variable .
+  
+
+***(
+  -------------------------------------
+   < X, \sigma > => < \sigma(X), \sigma >
+***)
+  rl o < X > < Sigma > < PC > => < Sigma(X) > < Sigma > < PC > .
+
+***(
+       < A1, \sigma > \rightarrow < A1', \sigma' >
+  ------------------------------------------------------
+   < A1 + A2, \sigma > \rightarrow < A1' + A2, \sigma' >
+***)
+ crl o < A1 + A2 > < Sigma > < PC > => < A1' + A2 > < Sigma' > < PC' >
+  if o < A1 > < Sigma > < PC > => < A1' > < Sigma' > < PC' > .
+
+***(
+       < A2, \sigma > \rightarrow < A2', \sigma' >
+  ------------------------------------------------------
+   < A1 + A2, \sigma > \rightarrow < A1 + A2', \sigma' >
+***)
+ crl o < A1 + A2 > < Sigma > < PC > => < A1 + A2' > < Sigma' > < PC' >
+  if o < A2 > < Sigma > < PC > => < A2' > < Sigma' > < PC' > .
+
+***(
+  --------------------------------------------
+    < I1 + I2, \sigma > => < I1 +Int I2, \sigma >
+***)
+  rl o < I1 + I2 > < Sigma > < PC > => < I1 +Int I2 > < Sigma > < PC > .
+
+
+***(
+       < A1, \sigma > \rightarrow < A1', \sigma' >
+  ------------------------------------------------------
+   < A1 - A2, \sigma > \rightarrow < A1' - A2, \sigma' >
+***)
+ crl o < A1 - A2 > < Sigma > < PC > => < A1' - A2 > < Sigma' > < PC' >
+  if o < A1 > < Sigma > < PC > => < A1' > < Sigma' > < PC' > .
+
+***(
+       < A2, \sigma > \rightarrow < A2', \sigma' >
+  ------------------------------------------------------
+   < A1 - A2, \sigma > \rightarrow < A1 - A2', \sigma' >
+***)
+  crl o < A1 - A2 > < Sigma > < PC > => < A1 - A2' > < Sigma' > < PC' >
+   if o < A2 > < Sigma > < PC > => < A2' > < Sigma' > < PC' > .
+
+***(
+  --------------------------------------------
+    < I1 - I2, \sigma > \rightarrow < I1 -Int I2, \sigma >
+***)
+  rl o < I1 - I2 > < Sigma > < PC > => < I1 -Int I2 > < Sigma > < PC > .
+
+
+***(
+       < A1, \sigma > \rightarrow < A1', \sigma' >
+  ------------------------------------------------------
+   < A1 * A2, \sigma > \rightarrow < A1' * A2, \sigma' >
+***)
+ crl o < A1 * A2 > < Sigma > < PC > => < A1' * A2 > < Sigma' > < PC' >
+  if o < A1 > < Sigma > < PC > => < A1' > < Sigma' > < PC' > .
+
+***(
+       < A2, \sigma > \rightarrow < A2', \sigma' >
+  ------------------------------------------------------
+   < A1 * A2, \sigma > \rightarrow < A1 * A2', \sigma' >
+***)
+ crl o < A1 * A2 > < Sigma > < PC > => < A1 * A2' > < Sigma' > < PC' >
+  if o < A2 > < Sigma > < PC > => < A2' > < Sigma' > < PC' > .
+
+***(
+  --------------------------------------------
+    < I1 * I2, \sigma > \rightarrow < I1 *Int I2, \sigma >
+***)
+  rl o < I1 * I2 > < Sigma > < PC > => < I1 *Int I2 > < Sigma > < PC > .
+
+***(
+       < A1, \sigma > \rightarrow < A1', \sigma' >
+  ------------------------------------------------------ 
+   < A1 / A2, \sigma > \rightarrow < A1' / A2, \sigma' >
+***)
+ crl o < A1 / A2 > < Sigma > < PC > => < A1' / A2 > < Sigma' > < PC' >
+  if o < A1 > < Sigma > < PC > => < A1' > < Sigma' > < PC' > .
+
+***(
+       < A2, \sigma > \rightarrow < A2', \sigma' >
+  ------------------------------------------------------
+   < A1 / A2, \sigma > \rightarrow < A1 / A2', \sigma' >
+***)
+ crl o < A1 / A2 > < Sigma > < PC > => < A1 / A2' > < Sigma' > < PC' >
+  if o < A2 > < Sigma > < PC > => < A2' > < Sigma' > < PC' > .
+
+***(
+                  I2 != 0
+  --------------------------------------------
+    < I1 / I2, \sigma > => < I1 divInt I2, \sigma >
+***)
+ crl o < I1 / I2 > < Sigma > < PC > =>
+     < I1 /Int I2 > < Sigma > < PC and 2assert(I2 =/=Int (0).PLInt) >
+  if isSat(PC and 2assert(I2 =/=Int (0).PLInt))  . 
+
+***(
+       < A1, \sigma > \rightarrow < A1', \sigma' >
+  ------------------------------------------------------ 
+   < A1 <= A2, \sigma > \rightarrow < A1' <= A2, \sigma' >
+***)
+ crl o < A1 <= A2 > < Sigma > < PC > => < A1' <= A2 > < Sigma' > < PC' >
+  if o < A1 > < Sigma > < PC > => < A1' > < Sigma' > < PC' > .
+ 
+***(
+       < A2, \sigma > \rightarrow < A2', \sigma' >
+  ------------------------------------------------------
+   < A1 <= A2, \sigma > \rightarrow < A1 <= A2', \sigma' >
+***)
+ crl o < I1 <= A2 > < Sigma > < PC > =>
+     < I1 <= A2' > < Sigma' > < PC' >
+   if o < A2 > < Sigma > < PC > => < A2' > < Sigma' > < PC' > .
+***(
+  --------------------------------------------
+    < I1 <= I2, \sigma > \rightarrow < I1 <=Int I2, \sigma >
+***)
+  rl o < I1 <= I2 > < Sigma > < PC > => < I1 <=Int I2 > < Sigma > < PC > .
+
+***(
+       < A1, \sigma > \rightarrow < A1', \sigma' >
+  --------------------------------------------------------
+   < A1 == A2, \sigma > \rightarrow < A1' == A2, \sigma' >
+***)
+ crl o < A1 == A2 > < Sigma > < PC > =>
+     < A1' == A2 > < Sigma' > < PC' >
+   if o < A1 > < Sigma > < PC > => < A1' > < Sigma' > < PC' > .
+
+***(
+       < A2, \sigma > \rightarrow < A2', \sigma' >
+  --------------------------------------------------------
+   < A1 == A2, \sigma > \rightarrow < A1 == A2', \sigma' >
+***)
+ crl o < I1 == A2 > < Sigma > < PC > =>
+     < I1 == A2' > < Sigma' > < PC' >
+   if o < A2 > < Sigma > < PC > => < A2' > < Sigma' > < PC' > .
+
+***(
+  -----------------------------------------------------------
+    < I1 == I2, \sigma > \rightarrow < I1 ==Int I2, \sigma >
+***)
+  rl o < I1 == I2 > < Sigma > < PC > => < I1 ==Int I2 > < Sigma > < PC > .
+
+***(
+  -----------------------------------------------------------
+    < A1 == A2, \sigma > \rightarrow < !(A1 == A2), \sigma >
+***)
+  rl o < A1 != A2 > < Sigma > < PC > => < !(A1 == A2) > < Sigma > < PC > .
+
+
+***(
+       < A, \sigma > \rightarrow < A', \sigma' >
+  --------------------------------------------------------
+   < ! A, \sigma > \rightarrow < ! A', \sigma' >
+***)
+ crl o < ! A > < Sigma > < PC > => < ! A' > < Sigma' > < PC' >
+  if o < A > < Sigma > < PC > => < A' > < Sigma' > < PC' > .
+
+***(
+  ------------------------------------------
+   < ! PC, \sigma > => < \not B, \sigma >
+***)
+  rl o < ! B > < Sigma > < PC' > => < notBool B > < Sigma > < PC' > .
+
+***(
+       < A1, \sigma > \rightarrow < A1', \sigma' >
+  --------------------------------------------------------
+   < A1 && A2, \sigma > \rightarrow < A1' && A2, \sigma' >
+***)
+ crl o < A1 && A2 > < Sigma > < PC > => < A1' && A2 > < Sigma' > < PC' >
+  if o < A1 > < Sigma > < PC > => < A1' > < Sigma' > < PC' > .
+
+ crl o < A1 && A2 > < Sigma > < PC > => < A1 && A2' > < Sigma' > < PC' >
+  if o < A2 > < Sigma > < PC > => < A2' > < Sigma' > < PC' > .
+
+***(
+  -------------------------------------------------------
+    < false && A2, \sigma > \rightarrow < false, \sigma >
+***)
+
+***(
+  -------------------------------------------------------
+    < true && A2, \sigma > \rightarrow < A2, \sigma >
+***)
+  rl o <  B1 && B2 > < Sigma > < PC > => < B1 andBool B2 > < Sigma > < PC > .
+
+***(
+       < A1, \sigma > \rightarrow < A1', \sigma' >
+  --------------------------------------------------------
+   < A1 || A2, \sigma > \rightarrow < A1' || A2, \sigma' >
+***)
+ crl o < A1 || A2 > < Sigma > < PC > => < A1' || A2 > < Sigma' > < PC' >
+     if o < A1 > < Sigma > < PC > => < A1' > < Sigma' > < PC' > .
+
+ crl o < A1 || A2 > < Sigma > < PC > => < A1 || A2' > < Sigma' > < PC' >
+     if o < A2 > < Sigma > < PC > => < A2' > < Sigma' > < PC' > .
+
+***(
+  -------------------------------------------------------
+    < false || A2, \sigma > \rightarrow < A2, \sigma >
+***)
+
+***(
+  -------------------------------------------------------
+    < true || A2, \sigma > \rightarrow < true, \sigma >
+***)
+  rl o <  B1 || B2 > < Sigma > < PC > => < B1 orBool B2 > < Sigma > < PC > .
+
+***(
+       < A, \sigma > \rightarrow < A', \sigma' >
+  --------------------------------------------------------
+   < X = A, \sigma > \rightarrow < X = A', \sigma' >
+***)
+ crl o < X = A > < Sigma > < PC > => < X = A' > < Sigma' > < PC' >
+  if o < A > < Sigma > < PC > => < A' > < Sigma' > < PC' > .
+
+***(
+  ---------------------------------------------------
+    < X = V, \sigma > \rightarrow < V, \sigma[V / X] >
+***)
+  rl o < X = V > < Sigma > < PC > => < V > < Sigma[V / X] > < PC > .
+
+***(
+       < A, \sigma > \rightarrow < A', \sigma' >
+  --------------------------------------------------------
+   < A ;, \sigma > \rightarrow < A' ;, \sigma' >
+***)
+ crl o < A ; > < Sigma > < PC > => < A' ; > < Sigma' > < PC' >
+   if  o < A > < Sigma > < PC > => < A' > < Sigma' > < PC' > .
+ 
+***(
+  ---------------------------------------------------
+    < V ;, \sigma > \rightarrow < skip, \sigma[I / X] >
+***)
+  rl o < V ; > < Sigma > < PC > => < skip > < Sigma > < PC > .
+
+***(
+       < S, \sigma > \rightarrow < Ss', \sigma' >
+  --------------------------------------------------------
+   < S Ss, \sigma > \rightarrow < Ss' Ss, \sigma' >
+***)
+ crl o < S Ss > < Sigma > < PC > => < Ss' Ss > < Sigma' > < PC' >
+   if o < S > < Sigma > < PC > => < Ss' > < Sigma' > < PC' > .
+
+***(
+  ---------------------------------------
+    < skip Ss, \sigma > \rightarrow < Ss, \sigma >
+***)
+  rl o < skip Ss > < Sigma > < PC > => < Ss > < Sigma > < PC > .
+
+***(
+       < A, \sigma > \rightarrow < A', \sigma' >
+  -------------------------------------------------------------------------------
+   < if ( A ) S1 else S2, \sigma > \rightarrow < if ( A' ) S1 else S2, \sigma' >
+***)
+ crl o < if ( A ) S1 else S2 > < Sigma > < PC > => < if ( A' ) S1 else S2 > < Sigma' > < PC' >
+     if o < A > < Sigma > < PC > => < A' > < Sigma' > < PC'  > .
+
+***(
+  -------------------------------------------------------
+   < if ( true ) S1 else S2, \sigma > => < S1, \sigma >
+***)
+ crl o < if ( B ) S1 else S2 > < Sigma > < PC > => < S1 > < Sigma > < PC' >
+  if PC' := PC and 2assert(B)
+  /\ isSat(PC') .
+
+***(
+ crl o < if ( B ) S1 else S2 > < Sigma > < PC > => < skip > < Sigma > < PC' >
+  if PC' := PC and 2assert(B)
+  /\ not isSat(PC').
+***)
+***(
+  -------------------------------------------------------
+   < if ( false ) S1 else S2, \sigma > => < S2, \sigma >
+***)
+ crl o < if ( B ) S1 else S2 > < Sigma > < PC > => < S2 > < Sigma > < PC' >
+  if PC' := PC and not 2assert(B)
+  /\ isSat(PC') .
+
+***(
+ crl o < if ( B ) S1 else S2 > < Sigma > < PC > => < skip > < Sigma > < PC' >
+  if PC' := PC and not 2assert(B)
+  /\ not isSat(PC').
+***)
+***(
+  --------------------------------------------------------------------
+   < if ( A ) S, \sigma > \rightarrow < if ( A ) S else skip, \sigma >
+***)
+  rl o < if ( A ) S > < Sigma > < PC > => < if ( A ) S else skip > < Sigma > < PC > .
+
+***(
+  ---------------------------------------------------------------------------------
+   < while ( A ) S, \sigma > \rightarrow < if ( A ) { S while ( A ) S } else skip, \sigma >
+***)
+  rl o < while ( A ) S > < Sigma > < PC > =>
+     < if ( A ) { S while ( A ) S } else skip > < Sigma > < PC > .
+
+***(
+  --------------------------------------------------
+   < int X ; , \sigma > \rightarrow < skip, \sigma & (X |-> 0) >
+***)
+  rl o < int X ;  > < Sigma > < PC > => < skip > < Sigma & (X |-> 0) > < PC > .
+
+***(
+  --------------------------------------------------
+   < bool X ; , \sigma > \rightarrow < skip, \sigma & (X |-> false) >
+***)
+  rl o < bool X ;  > < Sigma > < PC > => < skip > < Sigma & (X |-> false) > < PC > .
+
+***(
+  -------------------------------------------
+   < { Ss }, \sigma > \rightarrow < Ss, \sigma >
+***)
+  rl o < { Ss } > < Sigma > < PC > => < Ss > < Sigma > < PC > .
+
+endm

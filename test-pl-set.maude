@@ -1,0 +1,19 @@
+
+mod TEST-PL-SET is
+  including PL-SET + PL-ID .
+  subsort PLInt Id < X$Elt .
+endm
+
+red intersection((1 :: 2 :: 3) , (2 :: 4)) . 
+red intersection((1 :: 2 :: 3) , (2 :: 1)) . 
+red intersection((1 :: 2 :: 3) , (6 :: 4)) . 
+
+red (1 :: 2 :: 3) \ ( 2 :: 4) .
+red (1 :: 2 :: 3) \ (2 :: 1) .
+red (1 :: 2 :: 3) \ (6 :: 4) .
+
+red union((1 :: 2 :: 3) , (2 :: 4)) . 
+red union((1 :: 2 :: 3) , (2 :: 1)) . 
+red union((1 :: 2 :: 3) , (6 :: 4)) .
+
+red intersection((a :: b :: c) , (b :: c)) .

@@ -1,0 +1,144 @@
+in ../pl-builtins.maude
+in ../cink-syntax.maude
+
+mod TABLEAUX is
+  including CINK-SYNTAX + BOOL .
+
+  sort Assert .
+  subsort Exp < Assert .  *** to be completed
+  op _\implies_ : Assert Assert -> Assert .
+  op _\and_ : Assert Assert -> Assert .
+  op \not_ : Assert -> Assert .
+  op \forall_._ : Id Assert -> Assert .
+
+  op update : Exp Exp Exp -> Exp .
+ ceq update(E, E1, E2) [ E1' ] = E2
+   if E1 == E1' .
+ *** to be completed in veco.maude
+
+***(
+  sort List{Assert} .
+  subsort Assert List{Bottom} < List{Assert} .
+  op _,_ : List{Assert} List{Assert} -> List{Assert} [ditto] .
+***)
+
+  *** replacement A[E/X]
+***  op _[_/_] : Assert Exp Id -> Assert [prec 51]  .
+  op subst : Assert Exp Id -> Assert  .
+  op subst : Exp Exp Id -> Exp  .
+  vars X Y : Id .
+  vars E E' E1 E2 E1' E2' : Exp .
+  vars P P' Q Q' P1 P2 Q1 Q2 INV : Assert .
+  var I : PLInt .
+  
+  eq subst(I, E, X) = I .
+  eq subst(X, E, X) = E .
+  ceq subst(Y, E, X) = Y  if (X =/= Y) .
+  eq subst((E1 + E2), E, X) = subst(E1, E, X) + subst(E2, E, X) . 
+  eq subst((E1 - E2), E, X) = subst(E1, E, X) - subst(E2, E, X) . 
+  eq subst((E1 * E2), E, X) = subst(E1, E, X) * subst(E2, E, X) . 
+  eq subst((E1 / E2), E, X) = subst(E1, E, X) / subst(E2, E, X) . 
+  eq subst((E1, E2), E, X) = (subst(E1, E, X), subst(E2, E, X)) . 
+  eq subst((E1 = E2), E, X) = (subst(E1, E, X) = subst(E2, E, X)) .
+  eq subst((E1 == E2), E, X) = subst(E1, E, X) == subst(E2, E, X) . 
+  eq subst((E1 != E2), E, X) = subst(E1, E, X) != subst(E2, E, X) . 
+  eq subst((E1 <= E2), E, X) = subst(E1, E, X) <= subst(E2, E, X) . 
+  eq subst((! E'), E, X) = ! subst(E', E, X) . 
+  eq subst((E1 || E2), E, X) = (subst(E1, E, X) || subst(E2, E, X)) . 
+  eq subst((E1 && E2), E, X) = (subst(E1, E, X) && subst(E2, E, X)) .
+  eq subst((P \and Q), E, X) = (subst(P, E, X) \and subst(Q, E, X)) .
+  eq subst((P \implies Q), E, X) = (subst(P, E, X) \implies subst(Q, E, X)) .
+  eq subst((\not P), E, X) = \not subst(P, E, X) .
+ ceq subst((\forall Y . P), E, X) = \forall Y . subst(P, E, X)  if (X =/= Y) .
+  eq subst((\forall X . P), E, X) = \forall X . P .
+
+ eq subst(E'[E1], E, X) = subst(E', E, X)[subst(E1, E, X)] .
+  eq subst(update(E', E1, E2), E, X) = update(subst(E', E, X), subst(E1, E, X), subst(E2, E, X)) .
+
+  *** extending the language with invariants specification
+  op inv : Assert -> Exp [format (n b)] .
+
+  *** proof tableaux
+  sort ProofTableaux .
+  subsort StmtList < ProofTableaux .
+  op {_} : ProofTableaux -> ProofTableaux [ditto] .
+  op if(_)_else_ :  Exp  ProofTableaux  ProofTableaux -> ProofTableaux [ditto] .
+  op while(_)_ :  Exp  ProofTableaux -> ProofTableaux [ditto] .
+  op __ : ProofTableaux ProofTableaux -> ProofTableaux [ditto] .
+  
+  op `(|_|`) : Assert -> Stmt [format (b b n++i bn--i o o)] .
+  
+  *** extending the statements with annotations
+  sort Annotation .
+  op implied : -> Annotation .
+  op assign : -> Annotation .
+  op if : -> Annotation .
+  op while : -> Annotation .
+  op seq : -> Annotation .
+  op block : -> Annotation .
+
+  op _[_] : Stmt Annotation -> ProofTableaux [format (d tr r r o)] .
+
+ 
+  vars S S' S1 S2 : Stmt .
+  vars Ss Ss' Ss1 Ss2 : StmtList .
+  vars PT PT' PT1 PT2 : ProofTableaux .
+  var ANN : Annotation .
+
+  *** an auxiliary function, returning the precondition of a tableaux
+  op pre : ProofTableaux -> Assert .
+  
+  eq pre( (| Q |) ) = Q .
+  eq pre(( (| Q |) PT )) = Q .
+  eq pre(( (| Q |) [ANN] PT )) = Q .
+
+ *** statements & postconditions to proof tableaux algorithm
+  op 2pt : StmtList Assert -> ProofTableaux .
+
+ ceq 2pt((Ss S), Q) = 2pt(Ss, P') PT'
+    if (| P' |) PT' := 2pt(S, Q) .
+   
+ ceq 2pt({ Ss }, Q) = (| P |) { PT } (| Q |) [ block ]
+  if PT := 2pt(Ss, Q)
+  /\ P := pre(PT) .
+  
+  eq 2pt({}, Q) = (| Q |) {} (| Q |) [ block ] .
+
+  eq 2pt(X = E ; ,  Q ) = (| subst(Q, E, X) |) X = E ; (| Q |) [ assign ] .
+  
+  eq 2pt(X[E1] = E2 ; ,  Q ) = (| subst(Q, update(X, E1, E2), X) |) X[E1] = E2 ; (| Q |) [ assign ] .
+
+ ceq 2pt((if (E) S else S' ), Q)  =
+     (| (E \implies pre(PT)) \and (\not E \implies pre(PT')) |)
+     (if (E) { PT } else { PT' })
+     (| Q |) [if]
+  if PT := 2pt(S, Q) /\
+     PT' := 2pt(S', Q) .
+
+ ceq 2pt(while (E) { inv(INV) ; Ss }, Q)  =
+     (| INV |)
+     while (E) { (| INV \and E |) (| Q' |) [implied] PT }
+     (| INV \and \not E |) [while]
+     (| Q |) [implied]
+  if (| Q' |) PT := 2pt(Ss, INV) .
+  
+endm
+red 2pt((s = 0 ; i = 1 ; while (i <= n) { inv((i <= n + 1) && (s == ((i - 1) * i / 2))); s = s + i ; i = i + 1 ; }), s == (n * (n + 1) / 2) ) .
+eof
+***(
+red 2pt((x = y - 1 ; y = x + 1 ;), (x <= y)) . 
+
+
+red 2pt((x = a ; if (x <= y) x = x + y ; else y = x - y ;), ((x != y) && (0 <= y))) .
+
+red 2pt((x = x + 1 ; while (y <= x) {inv( 0 <= x); x = x - y ;}), (x - y <= 0)) .
+***)
+
+*** red 2pt((s = 0 ; i = 1 ; while (i <= n) { inv((i <= n + 1) && (s == ((i - 1) * i / 2))); s = s + i ; i = i + 1 ; }), s == (n * (n + 1) / 2) ) .
+
+red 2pt({ x = y - 1 ; y = x + 1 ; }, (x <= y)) .
+
+red 2pt((if (x <= 0) s = x ; else {}), (0 <= x)) .
+
+red 2pt((i = 0 ; while (i <= n - 1) { inv(\forall j . ((0 <= j && j <= i - 1) \implies  a[j] <= a[i])); if (a[i + 1] <= a[i] + 1) { x = a[i]; a[i] = a[i + 1]; a[i + 1] = x ; } else {} i = i + 1 ; } ), (\forall j . ((0 <= j && j <= n - 1) \implies  a[j] <= a[n]))) .
+

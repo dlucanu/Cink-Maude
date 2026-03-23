@@ -1,0 +1,153 @@
+in ../pl-builtins.maude
+in ../smt-pl.maude
+in ../cink-syntax.maude
+
+*** set include BOOL off .
+
+mod VECO is
+  including CINK-SYNTAX .
+  protecting INTEGER + SMT-CONV + SUBST .
+
+  var E E' E1 E2 : Exp .
+  vars P P' Q Q' P1 P2 Q1 Q2  : Boolean .
+  vars S S' S1 S2 : Stmt .
+  vars Ss Ss' Ss1 Ss2 : StmtList .
+  var X : Id .
+  
+***(
+  Translate a CinK expression into a Boolean assertion at meta-level.
+***)
+  op 2assert : Exp -> Boolean .
+  op 2integer : Exp -> Integer .
+  eq 2assert(E) = downTerm(2smt(upTerm(E)), (true).Boolean) .
+  eq 2integer(E) = downTerm(2smt(upTerm(E)), (0).Integer) .
+
+***(
+  Checks the satisfiability of an assertion
+***)
+  op isSat : Boolean -> Bool .
+  op smtModule : -> Module [memo] .
+  eq smtModule = upModule('INTEGER, (false).Bool) .
+   eq isSat(P) = metaCheck(smtModule, 2smt(upTerm(P))) .
+
+
+***(
+  Computes the verification condition
+***)
+  op veco : StmtList Boolean -> Boolean [format (n b)] .
+
+  eq veco({}, Q) = Q .
+  
+  eq veco({ Ss }, Q) = veco(Ss, Q) .
+  
+  eq veco((Ss S), Q) = veco(Ss, veco(S, Q)).
+      
+  eq veco(X = E ; ,  Q ) = (Q [ 2integer(E) / 2integer(X) ]) .
+
+  eq veco((if (E) S else S' ), Q)  = ((2assert(E) implies veco(S, Q)) and (not 2assert(E) implies veco(S', Q))) .
+  
+  op inv`(_`); : Boolean -> Stmt .
+
+ ceq veco ((while (E) { inv(P); Ss }), Q) = P
+  if not isSat((P and not (2assert(E))) and not Q) and
+     not isSat((P and 2assert(E)) and not veco(Ss, P)) .
+
+***(
+  Checks the validity of a Hoare triple
+***)
+  op isPartialCorrect : Boolean StmtList Boolean -> Bool [format (n b)] .
+  eq isPartialCorrect(P, Ss, Q) = not isSat(P and not veco(Ss, Q)).  
+
+endm
+
+****************************************
+red veco((
+  x = x + y ;
+  y = x - y ;
+  x = x - y ;
+), 2assert(x == b && y == a)) .
+
+*****
+red isPartialCorrect(
+  2assert(x == a && y == b),
+  (
+    x = x + y ;
+    y = x - y ;
+    x = x - y ;
+  ),
+  2assert(x == b && y == a)
+).
+
+**************************************
+red veco((
+  if (!(x <= y)) {
+    x = x + y ;
+    y = x - y ;
+    x = x - y ;
+  } else {}
+  if (!(x <= z)) {
+    x = x + z ;
+    z = x - z ;
+    x = x - z ;
+  } else {}
+  if (!(y <= z)) {
+    y = y + z ;
+    z = y - z ;
+    y = y - z ;
+  } else {}
+),
+***2assert(x <= y && y <= z)
+***()
+2assert(x <= y && y <= z &&
+       ((x == a && y == b && z == c) ||
+        (x == a && y == c && z == b) ||
+        (x == b && y == a && z == c) ||
+        (x == b && y == c && z == a) ||
+        (x == c && y == b && z == a) ||
+        (x == c && y == a && z == b)))
+***)
+) . 
+*****
+
+red isPartialCorrect(
+ ***true,
+ 2assert(x == a && y == b && z == c),
+ (
+  if (!(x <= y)) {
+    x = x + y ;
+    y = x - y ;
+    x = x - y ;
+  } else {}
+  if (!(x <= z)) {
+    x = x + z ;
+    z = x - z ;
+    x = x - z ;
+  } else {}
+  if (!(y <= z)) {
+    y = y + z ;
+    z = y - z ;
+    y = y - z ;
+  } else {}
+ ),
+***2assert(x <= y && y <= z)
+2assert(x <= y && y <= z &&
+       ((x == a && y == b && z == c) ||
+        (x == a && y == c && z == b) ||
+        (x == b && y == a && z == c) ||
+        (x == b && y == c && z == a) ||
+        (x == c && y == b && z == a) ||
+        (x == c && y == a && z == b)))
+) .
+eof
+red veco((
+  s = 0 ;
+  i = 1 ;
+  while (i <= n) {
+    inv(2assert((s == (i * (i - 1) / 2)) && (i <= n + 1)));
+    s = s + i ;
+    i = i + 1 ;
+  }
+),
+2assert(s == (n * (n + 1) / 2)) ) .
+eof
+

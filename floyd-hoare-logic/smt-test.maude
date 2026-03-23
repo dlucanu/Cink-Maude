@@ -1,0 +1,23 @@
+load smt
+mod TEST is
+  protecting INTEGER .
+  protecting META-LEVEL .
+
+  vars X Y Z : Integer .
+  
+  op smtModule : -> Module [memo] .
+  eq smtModule = upModule('INTEGER, false) .
+
+  op check-sat : Boolean -> Bool .
+
+  var B B1 B2 : Boolean .
+
+  eq check-sat(B) = metaCheck(smtModule, upTerm(B)).
+
+endm
+
+*** red metaCheck(smtModule, upTerm((X:Integer > 7) and (X:Integer < 3))) .
+red check-sat((X:Integer > 7) and (X:Integer < 3)).
+
+*** red metaCheck(smtModule, upTerm((X:Integer > 7) and (Y:Integer < 3) and (X:Integer * Y:Integer > 15))) . *** it doesn't work because is not linear
+

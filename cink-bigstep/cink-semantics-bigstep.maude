@@ -1,0 +1,300 @@
+mod CINK-CONFIGURATIONS-BIGSTEP is including CINK-SYNTAX + STATE + INTARRAY .
+  sort Configuration .
+***(
+  op <_,_> : Exp State -> Configuration [format (nr n++i nir n--i nr d)] .
+  op <_,_> : StmtList State -> Configuration [format (nr n++i nir ni-- nr d)] .
+  op <_> : State -> Configuration . ---[format (nr n++i ni-- nr d)] .
+**)
+  op <_> : Exp -> Configuration [format (nr n++i n--ir d)] .
+  op <_> : StmtList -> Configuration [format (nr n++i n--ir d)] .
+  op <_> : State -> Configuration [format (nr n++i n--ir d)] .
+  op _ _ : Configuration Configuration -> Configuration [assoc comm] .
+
+endm
+
+mod CINK-SEMANTICS-BIGSTEP is
+  including CINK-CONFIGURATIONS-BIGSTEP + BOOL .
+
+  subsort Value < Exp .
+
+  var X : Id .  vars Sigma Sigma' Sigma'' : State .
+  vars I I1 I2 : PLInt .  var Xl : List{Id} .
+  vars A A' A1 A1' A2 A2' : Exp .
+  vars B B1 B2 : PLBool .
+  vars V V1 V2 : Value .
+  vars S S' S1 S1' S2 : Stmt . vars Ss Ss' : StmtList .
+
+***(
+  ------------------------------------------------
+   < X, \sigma > \Downarrow < \sigma(X), \sigma >
+***)
+  rl < X > < Sigma > => < Sigma(X) > < Sigma > .
+
+***(
+   < A1, \sigma > \Downarrow < I1, \sigma' > , < A2, \sigma' >\Downarrow < I2, \sigma'' >
+  ----------------------------------------------------------------------------------------
+   < A1 + A2, \sigma > \Downarrow < I1 +Int I2, \sigma'' >
+***)
+ crl < A1 + A2 > < Sigma > => < I1 +Int I2 > < Sigma'' >
+     if < A1 > < Sigma > => < I1 > < Sigma' >
+     /\ < A2 > < Sigma' > => < I2 > < Sigma'' > .
+
+***(
+   < A2, \sigma >\Downarrow < I2, \sigma' > , < A1, \sigma' > \Downarrow < I1, \sigma'' >
+  ----------------------------------------------------------------------------------------
+   < A1 + A2, \sigma > \Downarrow < I1 +Int I2, \sigma'' >
+***)
+ crl < A1 + A2 > < Sigma > => < I1 +Int I2 > < Sigma'' >
+     if < A2 > < Sigma > => < I2 > < Sigma' >
+     /\ < A1 > < Sigma' > => < I1 > < Sigma'' > .
+
+***(
+   < A1, \sigma > \Downarrow < I1, \sigma' > , < A2, \sigma' >\Downarrow < I2, \sigma'' >
+  ----------------------------------------------------------------------------------------
+   < A1 - A2, \sigma > \Downarrow < I1 -Int I2, \sigma'' >
+***)
+ crl < A1 - A2 > < Sigma > => < I1 -Int I2 > < Sigma'' >
+     if < A1 > < Sigma > => < I1 > < Sigma' >
+     /\ < A2 > < Sigma' > => < I2 > < Sigma'' > .
+
+***(
+   < A2, \sigma >\Downarrow < I2, \sigma' > , < A1, \sigma' > \Downarrow < I1, \sigma'' >
+  ----------------------------------------------------------------------------------------
+   < A1 + A2, \sigma > \Downarrow < I1 +Int I2, \sigma'' >
+***)
+ crl < A1 - A2 > < Sigma > => < I1 -Int I2 > < Sigma'' >
+     if < A2 > < Sigma > => < I2 > < Sigma' >
+     /\ < A1 > < Sigma' > => < I1 > < Sigma'' > .
+
+***(
+   < A1, \sigma > \Downarrow < I1, \sigma' > , < A2, \sigma' >\Downarrow < I2, \sigma'' >
+  ----------------------------------------------------------------------------------------
+   < A1 * A2, \sigma > \Downarrow < I1 *Int I2, \sigma'' >
+***)
+  crl < A1 * A2 > < Sigma > => < I1 *Int I2 > < Sigma'' >
+     if < A1 > < Sigma > => < I1 > < Sigma' >
+     /\ < A2 > < Sigma' > => < I2 > < Sigma'' > .
+
+***(
+   < A2, \sigma >\Downarrow < I2, \sigma' > , < A1, \sigma' > \Downarrow < I1, \sigma'' >
+  ----------------------------------------------------------------------------------------
+   < A1 * A2, \sigma > \Downarrow < I1 *Int I2, \sigma'' >
+***)
+  crl < A1 * A2 > < Sigma > => < I1 *Int I2 > < Sigma'' >
+     if < A2 > < Sigma > => < I2 > < Sigma' >
+     /\ < A1 > < Sigma' > => < I1 > < Sigma'' > .
+
+***(
+   < A1, \sigma > \Downarrow < I1, \sigma' > , < A2, \sigma' >\Downarrow < I2, \sigma'' >
+  ----------------------------------------------------------------------------------------
+   < A1 / A2, \sigma > \Downarrow < I1 /Int I2, \sigma'' >
+***)
+ crl < A1 / A2 > < Sigma > => < I1 /Int I2 > < Sigma'' >
+     if < A1 > < Sigma > => < I1 > < Sigma' >
+     /\ < A2 > < Sigma' > => < I2 > < Sigma'' > 
+     /\ (I2 =/=Int 0) = (true).PLBool .
+
+***(
+   < A2, \sigma >\Downarrow < I2, \sigma' > , < A1, \sigma' > \Downarrow < I1, \sigma'' >
+  ----------------------------------------------------------------------------------------
+   < A1 / A2, \sigma > \Downarrow < I1 /Int I2, \sigma'' >
+***)
+  crl < A1 / A2 > < Sigma > => < I1 /Int I2 > < Sigma'' >
+     if < A2 > < Sigma > => < I2 > < Sigma' >
+     /\ < A1 > < Sigma' > => < I1 > < Sigma'' > 
+     /\ (I2 =/=Bool 0) = (true).PLBool .
+
+***(
+   < A, \sigma >\Downarrow < I, \sigma' > 
+  ----------------------------------------------------------------------------------------
+   < X [ A ], \sigma > \Downarrow < sel(\sigma(X), I), \sigma' >
+***)
+  crl < X [ A ] > < Sigma > => < sel(Sigma(X), I) > < Sigma' >
+     if < A > < Sigma > => < I > < Sigma' > .
+
+***(
+   < A1, \sigma > \Downarrow < I1, \sigma' > , < A2, \sigma' >\Downarrow < I2, \sigma'' >
+  ----------------------------------------------------------------------------------------
+   < A1 <= A2, \sigma > \Downarrow < I1 <=Int I2, \sigma'' >
+***)
+ crl < A1 <= A2 > < Sigma > => < I1 <=Int I2 > < Sigma'' >
+     if < A1 > < Sigma > => < I1 > < Sigma' > /\ < A2 > < Sigma' > => < I2 > < Sigma'' > . 
+
+***(
+   < A2, \sigma >\Downarrow < I2, \sigma' > , < A1, \sigma' > \Downarrow < I1, \sigma'' >
+  ----------------------------------------------------------------------------------------
+   < A1 <= A2, \sigma > \Downarrow < I1 <=Int I2, \sigma'' >
+***)
+  crl < A1 <= A2 > < Sigma > => < I1 <=Int I2 > < Sigma'' >
+     if < A2 > < Sigma > => < I2 > < Sigma' >
+     /\ < A1 > < Sigma' > => < I1 > < Sigma'' > .
+
+***(
+   < A1, \sigma > \Downarrow < I1, \sigma' > , < A2, \sigma' >\Downarrow < I2, \sigma'' >
+  ----------------------------------------------------------------------------------------
+   < A1 == A2, \sigma > \Downarrow < I1 ==Int I2, \sigma'' >
+***)
+ crl < A1 == A2 > < Sigma > => < I1 ==Int I2 > < Sigma'' > 
+     if < A1 > < Sigma > => < I1 > < Sigma' >
+     /\ < A2 > < Sigma' > => < I2 > < Sigma'' > .
+
+***(
+   < A2, \sigma >\Downarrow < I2, \sigma' > , < A1, \sigma' > \Downarrow < I1, \sigma'' >
+  ----------------------------------------------------------------------------------------
+   < A1 <= A2, \sigma > \Downarrow < I1 <=Int I2, \sigma'' >
+***)
+ crl < A1 == A2 > < Sigma > => < I1 ==Int I2 > < Sigma'' > 
+     if < A2 > < Sigma > => < I2 > < Sigma' >
+     /\ < A1 > < Sigma' > => < I1 > < Sigma'' > .
+
+***(
+  ---------------------------------------------------------
+   < A1 != A2, \sigma > \Downarrow < !(A1 == A2), \sigma >
+***)
+  rl < A1 != A2 > < Sigma > => < !(A1 == A2) > < Sigma > .
+
+***(
+               < A, \sigma > \Downarrow < B, \sigma' >
+  ------------------------------------------------------------------
+   < ! A, \sigma > \Downarrow < notBool B, \sigma' >
+***)
+ crl < ! A > < Sigma > => < notBool B > < Sigma' > 
+     if < A > < Sigma > => < B > < Sigma' > .
+
+***(
+            < A, \sigma > \Downarrow < V, \sigma' >
+  -------------------------------------------------------
+    < X = A, \sigma > \Downarrow  < V, \sigma'[V / X] >
+***)
+ crl < X = A > < Sigma > =>  < V > < Sigma'[V / X] > 
+     if < A > < Sigma > => < V > < Sigma' > .
+
+***(
+   < A1, \sigma > \Downarrow < I, \sigma' > < A2, \sigma' > \Downarrow < V, \sigma'' >
+  --------------------------------------------------------------------------------
+    < X [ A1 ] = A2, \sigma > \Downarrow  < V, \sigma'[update(\sigma'(X), I, V) / X] >
+***)
+ crl < X [ A1 ] = A2 > < Sigma > =>  < V > < Sigma''[update(Sigma''(X), I, V) / X] > 
+     if < A1 > < Sigma > => < I > < Sigma' >
+     /\ < A2 > < Sigma' > => < V > < Sigma'' > .
+
+***(
+       < A, \sigma > \Downarrow < V, \sigma' >
+  ----------------------------------------------
+     < A ;, \sigma > \Downarrow < V ;, \sigma' >
+***)
+ crl < A ; > < Sigma > => < V ; > < Sigma' > 
+     if < A > < Sigma > => < V > < Sigma' > .
+
+***(
+  ----------------------------------------------
+    < V ; \sigma > \Downarrow < \sigma >
+***)
+  rl < V ; > < Sigma > => < Sigma > .
+
+***(
+   < S, \sigma > \Downarrow < \sigma' > < Ss, \sigma' > \Downarrow < \sigma'' >
+  ------------------------------------------------------------------------------------
+                   < S Ss, \sigma > \Downarrow < \sigma'' >
+***)
+ crl < S Ss > < Sigma > => < Sigma'' > 
+     if < S > < Sigma > => < Sigma' >
+     /\ < Ss > < Sigma' > => < Sigma''  > .
+
+  
+***(
+    < A, \sigma > \Downarrow < true, \sigma' >  < S1, \sigma' > \Downarrow < \sigma'' >
+  -------------------------------------------------------------------------------------
+                     < if ( A ) S1 else S2, \sigma > => < \sigma'' >
+***)
+ crl < if ( A ) S1 else S2 > < Sigma > => < Sigma'' >
+     if < A > < Sigma > => < true > < Sigma' >
+     /\ < S1 > < Sigma' > => < Sigma'' > .
+
+***(
+    < A, \sigma > \Downarrow < false, \sigma' >  < S2, \sigma' > \Downarrow < \sigma'' >
+  -------------------------------------------------------------------------------------
+                     < if ( A ) S1 else S2, \sigma > => < \sigma' >
+***)
+ crl < if ( A ) S1 else S2 > < Sigma > => < Sigma'' >
+     if < A > < Sigma > => < false > < Sigma' >
+     /\ < S2 > < Sigma' > => < Sigma'' > .
+
+***(
+               
+  ------------------------------------------------------------
+    < if ( A ) S, \sigma > \Downarrow < if ( A ) S else {}, \sigma >
+***)
+  rl < if ( A ) S > < Sigma > => < if ( A ) S else {} > < Sigma > .
+
+***(
+      < A, \sigma > \Downarrow < true, \sigma'>  < S while ( A ) S, \sigma' > \Downarrow < \sigma'' >
+  ------------------------------------------------------------------------------------------------
+                           < while ( A ) S, \sigma > \Downarrow < \sigma'' > 
+***)
+ crl < while ( A ) S > < Sigma > => < Sigma'' > 
+     if < A > < Sigma > => < true > < Sigma' >
+     /\ < S while ( A ) S > < Sigma' > => < Sigma'' > .
+
+***(
+       < A, \sigma > \Downarrow < false, \sigma' >
+  --------------------------------------------------
+    < while ( A ) S, \sigma > \Downarrow < \sigma' >
+***)
+ crl < while ( A ) S > < Sigma > => < Sigma' > 
+     if < A > < Sigma > => < false > < Sigma' > .
+
+***(
+        < Ss, \sigma > \Downarrow < \sigma'>
+  ------------------------------------------------
+    < { Ss }, \sigma > \Downarrow < \sigma' >
+***)
+ crl < { Ss } > < Sigma > => < Sigma' >
+  if < Ss > < Sigma > => < Sigma' > .
+
+***(
+    < Ss, \sigma & (X |-> 0) > \Downarrow < \sigma' >
+  -----------------------------------------------------
+      < int X ; Ss , \sigma > \Downarrow < \sigma' >
+***)
+ crl < int X ; Ss  > < Sigma > => < Sigma' >
+  if < Ss > < Sigma & (X |-> 0) > => < Sigma' > .
+
+***(
+    < Ss, \sigma & (X |-> false) > \Downarrow < \sigma' >
+  -----------------------------------------------------
+      < bool X ; Ss , \sigma > \Downarrow < \sigma' >
+***)
+ crl < bool X ; Ss  > < Sigma > => < Sigma' >
+  if < Ss > < Sigma & (X |-> false) > => < Sigma' > .
+
+***(
+    < Ss, \sigma & (X |-> zeros) > \Downarrow < \sigma' >
+  -----------------------------------------------------
+      < int X [ I ] ; Ss , \sigma > \Downarrow < \sigma' >
+***)
+ crl < int X [ I ] ; Ss  > < Sigma > => < Sigma' >
+  if < Ss > < Sigma & (X |-> zeros) > => < Sigma' > .
+
+***(
+   
+  -----------------------------------------------------
+      < int X ; , \sigma > \Downarrow < \sigma & X |-> 0 >
+***)
+ rl < int X ; > < Sigma > => < Sigma & (X |-> 0) > .
+
+***(
+    
+  -----------------------------------------------------
+      < bool X ; , \sigma > \Downarrow < \sigma & (X |-> false) >
+***)
+ rl < bool X ;  > < Sigma > => < Sigma & (X |-> false) > .
+
+***(
+    
+  -----------------------------------------------------
+      < int X [ I ] ;  , \sigma > \Downarrow < \sigma & (X |-> zeros) >
+***)
+ rl < int X [ I ] ;  > < Sigma > => < Sigma & (X |-> zeros) > .
+
+endm

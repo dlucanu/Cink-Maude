@@ -1,0 +1,75 @@
+
+mod PL-SET is
+  protecting PL-INT .
+  including BOTTOM .
+  sorts NeSet{X} Set{X} X$Elt .
+  subsort X$Elt NeSet{Bottom} < NeSet{X} < Set{X} .
+  subsort Set{Bottom} < Set{X} .
+
+  op .Set : -> Set{X} .
+  op _::_ : Set{X} Set{X} -> Set{X} [ctor ditto] .
+  op _::_ : NeSet{X} Set{X} -> NeSet{X} [ctor ditto] .
+
+  vars E E' : X$Elt .
+  var N : NeSet{X} .
+  vars A S S' : Set{X} .
+  var C : PLInt .
+
+  eq N :: N = N .
+  
+  op insert : X$Elt Set{X} -> Set{X} .
+  eq insert(E, S) = E :: S .
+
+  op delete : X$Elt Set{X} -> Set{X} .
+  eq delete(E, (E :: S)) = delete(E, S) .
+  eq delete(E, S) = S [owise] .
+
+  op _in_ : X$Elt Set{X} -> PLBool .
+  eq E in (E :: S) = true .
+  eq E in S = false [owise] .
+
+  op |_| : Set{X} -> PLInt .
+  op |_| : NeSet{X} -> PLInt .
+  eq | S | = $card(S, 0) .
+
+  op $card : Set{X} PLInt -> PLInt .
+  eq $card(.Set, C) = C .
+  eq $card((N :: N :: S), C) = $card((N :: S), C) .
+  eq $card((E :: S), C) = $card(S, C +Int 1) [owise] .
+
+  op union : Set{X} Set{X} -> Set{X} .
+  op union : NeSet{X} Set{X} -> NeSet{X} .
+  op union : Set{X} NeSet{X} -> NeSet{X} .
+  eq union(S, S') = S :: S' .
+
+  op intersection : Set{X} Set{X} -> Set{X} .
+  eq intersection(S, .Set) = .Set .
+  eq intersection(S, N) = $intersect(S, N, .Set) .
+
+  op $intersect : Set{X} Set{X} Set{X} -> Set{X} .
+  eq $intersect(.Set, S', A) = A .
+ ceq $intersect((E :: S), S', A) = $intersect(S, S', (E :: A))
+  if E in S' = true .
+  eq $intersect((E :: S), S', A) = $intersect(S, S', A) [owise] .
+
+  op _\_ : Set{X} Set{X} -> Set{X}  [gather (E e)].
+  eq S \ .Set = S .
+  eq S \ N = $diff(S, N, .Set) .
+
+  op $diff : Set{X} Set{X} Set{X} -> Set{X} .
+  eq $diff(.Set, S', A) = A .
+ ceq $diff((E :: S), S', A) = $diff(S, S', A) if E in S' = true .
+  eq $diff((E :: S), S', A) = $diff(S, S', (E :: A)) [owise] .
+
+  op _subset_ : Set{X} Set{X} -> PLBool .
+  eq .Set subset S' = true .
+  eq (E :: S) subset S' = (E in S') andBool (S subset S') .
+
+  op pair : X$Elt X$Elt -> X$Elt .
+  op prodcart :  Set{X} Set{X} ->  Set{X} .
+  eq prodcart(S, .Set) = .Set .
+  eq prodcart(.Set, E') = .Set .
+  eq prodcart((E :: S), E') = insert(pair(E, E'), prodcart(S, E')) .
+  eq prodcart(S, (E' :: S')) = union(prodcart(S, E'), prodcart(S, S')) .
+
+endm

@@ -1,0 +1,16 @@
+mod STATE is including PL-INT + PL-ID + INTARRAY .
+  sorts State PLValue .
+  subsort PLInt PLBool IntArray < PLValue .
+  op _|->_ : List{Id} PLValue -> State [prec 0] .
+  op .State : -> State .
+  op _&_ : State State -> State [assoc comm id: .State format(d s s d)] .
+  op _(_) : State Id -> [PLValue] [prec 0] .        --- lookup
+  op _[_/_] : State PLInt Id -> State [prec 0] .  --- update
+
+  var Sigma : State .  var X X' : Id .  var Xl : List{Id} .  var V V' : PLValue .
+
+  eq (Sigma & X |-> V)(X) = V .
+  eq (Sigma &  X |-> V)[V' / X ] = (Sigma & X |-> V') .
+  eq (X,X',Xl) |-> V = X |-> V & X' |-> V & Xl |-> V .
+  eq .List |-> V = .State .
+endm

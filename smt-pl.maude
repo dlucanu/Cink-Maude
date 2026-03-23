@@ -1,0 +1,242 @@
+***(
+
+    This file is part of the Maude 2 interpreter.
+
+    Copyright 1997-2014 SRI International, Menlo Park, CA 94025, USA.
+
+    This program is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 2 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program; if not, write to the Free Software
+    Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307, USA.
+
+)
+
+***
+***	SMT bindings.
+***	Version alpha 104.
+***
+
+set include BOOL off .
+set include BOOLEAN off .
+
+fmod BOOLEAN is
+  sort Boolean .
+  op true : -> Boolean [special (id-hook SMT_Symbol (true))] .
+  op false : -> Boolean [special (id-hook SMT_Symbol (false))] .
+
+  op not_ : Boolean -> Boolean [prec 53 special (id-hook SMT_Symbol (not))] .
+  op _and_ : Boolean Boolean -> Boolean [gather (E e) prec 55 special (id-hook SMT_Symbol (and))] .
+  op _xor_ : Boolean Boolean -> Boolean [gather (E e) prec 57 special (id-hook SMT_Symbol (xor))] .
+  op _or_ : Boolean Boolean -> Boolean [gather (E e) prec 59 special (id-hook SMT_Symbol (or))] .
+  op _implies_ : Boolean Boolean -> Boolean [gather (e E) prec 61 special (id-hook SMT_Symbol (implies))] .
+
+  op _===_ : Boolean Boolean -> Boolean [gather (e E) prec 51 special (id-hook SMT_Symbol (===))] .
+  op _=/==_ : Boolean Boolean -> Boolean [gather (e E) prec 51 special (id-hook SMT_Symbol (=/==))] .
+  op _?_:_ : Boolean Boolean Boolean -> Boolean [gather (e e e) prec 71 special (id-hook SMT_Symbol (ite))] .
+
+  *** simplifications
+  eq not not B:Boolean = B:Boolean .
+endfm
+
+fmod INTEGER is
+  protecting BOOLEAN .
+  sort Integer .
+  op <Integers> : -> Integer [special (id-hook SMT_NumberSymbol (integers))] .
+
+  op -_ : Integer -> Integer [special (id-hook SMT_Symbol (-))] .
+  op _+_ : Integer Integer -> Integer [gather (E e) prec 33 special (id-hook SMT_Symbol (+))] .
+  op _*_ : Integer Integer -> Integer [gather (E e) prec 31 special (id-hook SMT_Symbol (*))] .
+  op _-_ : Integer Integer -> Integer [gather (E e) prec 33 special (id-hook SMT_Symbol (-))] .
+  op _div_ : Integer Integer -> Integer [gather (E e) prec 31 special (id-hook SMT_Symbol (div))] .
+  op _mod_ : Integer Integer -> Integer [gather (E e) prec 31 special (id-hook SMT_Symbol (mod))] .
+
+  op _<_ : Integer Integer -> Boolean [prec 37 special (id-hook SMT_Symbol (<))] .
+  op _<=_ : Integer Integer -> Boolean [prec 37 special (id-hook SMT_Symbol (<=))] .
+  op _>_ : Integer Integer -> Boolean [prec 37 special (id-hook SMT_Symbol (>))] .
+  op _>=_ : Integer Integer -> Boolean [prec 37 special (id-hook SMT_Symbol (>=))] .
+
+  op _===_ : Integer Integer -> Boolean [gather (e E) prec 51 special (id-hook SMT_Symbol (===))] .
+  op _=/==_ : Integer Integer -> Boolean [gather (e E) prec 51 special (id-hook SMT_Symbol (=/==))] .
+  op _?_:_ : Boolean Integer Integer -> Integer [gather (e e e) prec 71 special (id-hook SMT_Symbol (ite))] .
+
+  *** seems to break CVC4
+  op _divisible_ : Integer Integer -> Boolean [prec 51 special (id-hook SMT_Symbol (divisible))] .
+  
+  *** simplifications
+  vars I I1 I2 : Integer .
+  eq not (I1 <= I2) = I1 > I2 .
+  eq not (I1 < I2) = I1 >= I2 .
+  eq not (I1 >= I2) = I1 < I2 .
+  eq not (I1 > I2) = I1 <= I2 .
+endfm
+
+fmod REAL is
+  protecting BOOLEAN .
+  sort Real .
+  op <Reals> : -> Real [special (id-hook SMT_NumberSymbol (reals))] .
+ 
+  op -_ : Real -> Real [special (id-hook SMT_Symbol (-))] .
+  op _+_ : Real Real -> Real [gather (E e) prec 33 special (id-hook SMT_Symbol (+))] .
+  op _*_ : Real Real -> Real [gather (E e) prec 31 special (id-hook SMT_Symbol (*))] .
+  op _-_ : Real Real -> Real [gather (E e) prec 33 special (id-hook SMT_Symbol (-))] .
+  op _/_ : Real Real -> Real [gather (E e) prec 31 special (id-hook SMT_Symbol (/))] .
+
+  op _<_ : Real Real -> Boolean [prec 37 special (id-hook SMT_Symbol (<))] .
+  op _<=_ : Real Real -> Boolean [prec 37 special (id-hook SMT_Symbol (<=))] .
+  op _>_ : Real Real -> Boolean [prec 37 special (id-hook SMT_Symbol (>))] .
+  op _>=_ : Real Real -> Boolean [prec 37 special (id-hook SMT_Symbol (>=))] .
+
+  op _===_ : Real Real -> Boolean [gather (e E) prec 51 special (id-hook SMT_Symbol (===))] .
+  op _=/==_ : Real Real -> Boolean [gather (e E) prec 51 special (id-hook SMT_Symbol (=/==))] .
+  op _?_:_ : Boolean Real Real -> Real [gather (e e e) prec 71 special (id-hook SMT_Symbol (ite))] .
+  
+endfm
+
+fmod REAL-INTEGER is
+  protecting INTEGER .
+  protecting REAL .
+
+  op toReal : Integer -> Real [special (id-hook SMT_Symbol (toReal))] .
+  op toInteger : Real -> Integer [special (id-hook SMT_Symbol (toInteger))] .
+  op isInteger : Real -> Boolean [special (id-hook SMT_Symbol (isInteger))] .
+endfm
+
+
+*** new stuff (Dorel Lucanu)
+
+mod SMT-CONV is
+  protecting META-LEVEL .
+  
+  var F : Qid .
+  var S : String .
+  vars T T1 T2 : Term .
+  var TL TL' OVL OVL' : TermList .
+  vars C C' : Constant .
+  vars V V' : Variable .
+***(
+  The below code is inspired from the SMTLOGIC module described in the paper
+  On the Implementation of Conditional Narrowing
+           Modulo SMT plus Axioms
+  Luis Aguirre, Narciso Martí-Oliet, Miguel Palomino, and Isabel Pita
+      Departamento de Sistemas Informáticos y Computación
+  Facultad de Informática, Universidad Complutense de Madrid, Spain
+  {luisagui, narciso, miguelpt, ipandreu}@ucm.es
+***)
+  op 2smt : Term -> Term .
+  op 2smt* : Term -> Term .
+  op 2smtPos : String -> String .
+  op 2smtVar : String Type -> Variable .
+  op 2smtConst : String Type -> Constant .
+  op 2smtTL : TermList -> TermList .
+  op 2smtQTL : Qid TermList -> Term .
+  eq 2smt(V) = 2smtVar(string(getName(V)), getType(V)) .
+  eq 2smt('0.PLInt) = '0.Integer .
+  eq 2smt('sInt_['0.PLInt]) = '1.Integer .
+  eq 2smt(T) = 2smt*(T) [owise] .
+  eq 2smt*(C) =  2smtConst(string(getName(C)), getType(C)) .
+  eq 2smt*(F['0.PLInt]) = qid(2smtPos(string(F)) + ".Integer") .
+  eq 2smt*('-[F['0.PLInt]]) = qid("-" + 2smtPos(string(F)) + ".Integer") .
+  eq 2smt*('_+Int_[TL]) = 2smtQTL('_+_, TL) .
+  eq 2smt*('_*Int_[TL]) = 2smtQTL('_*_, TL) .
+  eq 2smt*('_-Int_[TL]) = 2smtQTL('_-_, TL) .
+  eq 2smt*('_/Int_[TL]) = 2smtQTL('_div_, TL) .
+  eq 2smt*('_<=Int_[TL]) = 2smtQTL('_<=_, TL) .
+  eq 2smt*('_<Int_[TL]) = 2smtQTL('_<_, TL) .
+  eq 2smt*('_>Int_[TL]) = 2smtQTL('_>_, TL) .
+  eq 2smt*('_>=Int_[TL]) = 2smtQTL('_>=_, TL) .
+  eq 2smt*('_==Int_[TL]) = 2smtQTL('_===_, TL) .
+  eq 2smt*('_=/=Int_[TL]) = 2smtQTL('_=/==_, TL) .
+  eq 2smt*('_andBool_[TL]) = 2smtQTL('_and_, TL) .
+  eq 2smt*('_orBool_[TL]) = 2smtQTL('_or_, TL) .
+  eq 2smt*('_xorBool_[TL]) = 2smtQTL('_xor_, TL) .
+  eq 2smt*('notBool_[T]) = 'not_[2smt(T)] .
+  eq 2smt*('_==Bool_[TL]) = 2smtQTL('_===_, TL) .
+  eq 2smt*('_=/=Bool_[TL]) = 2smtQTL('_=/==_, TL) .
+  eq 2smt*('_*Int_[TL]) = 2smtQTL('_*_, TL) .
+  eq 2smt*(F[TL]) = F[2smtTL(TL)] [owise] .
+  eq 2smtPos(S) = substr(S, 6, length(S)) .
+  eq 2smtConst(S, 'PLBool) = qid(S + ".Boolean") .
+  eq 2smtConst(S, 'PLInt) = qid(S + ".Integer") .
+  eq 2smtConst(S, 'Boolean) = qid(S + ".Boolean") .
+  eq 2smtVar(S, 'PLBool) = qid(S + ":Boolean") .
+  eq 2smtVar(S, 'PLInt) = qid(S + ":Integer") .
+  eq 2smtVar(S, 'Integer) = qid(S + ":Integer") .
+  eq 2smtTL(empty) = empty .
+  eq 2smtTL((T, TL)) = 2smt(T), 2smtTL(TL) [owise] .
+  eq 2smtQTL(F, T)
+   = 2smt(T) .
+  eq 2smtQTL(F, (T, TL))
+   = F[2smt(T), 2smtQTL(F, TL)] [owise] .
+
+
+  eq 2smt('_+_[T1,T2]) = '_+_[2smt(T1), 2smt(T2)] .
+  eq 2smt('_-_[T1,T2]) = '_-_[2smt(T1), 2smt(T2)] .
+  eq 2smt('_*_[T1,T2]) = '_*_[2smt(T1), 2smt(T2)] .
+  eq 2smt('_/_[T1,T2]) = '_div_[2smt(T1), 2smt(T2)] .
+  eq 2smt('_div_[T1,T2]) = '_div_[2smt(T1), 2smt(T2)] .
+  eq 2smt('_==_[T1,T2]) = '_===_[2smt(T1), 2smt(T2)] .
+  eq 2smt('_<_[T1,T2]) = '_<_[2smt(T1), 2smt(T2)] .
+  eq 2smt('_<=_[T1,T2]) = '_<=_[2smt(T1), 2smt(T2)] .
+  eq 2smt('_>_[T1,T2]) = '_>_[2smt(T1), 2smt(T2)] .
+  eq 2smt('_>=_[T1,T2]) = '_>=_[2smt(T1), 2smt(T2)] .
+  eq 2smt('_!=_[T1,T2]) = '_=/==_[2smt(T1), 2smt(T2)] .
+  eq 2smt('_&&_[T1,T2]) = '_and_[2smt(T1), 2smt(T2)] .
+  eq 2smt('_||_[T1,T2]) = '_or_[2smt(T1), 2smt(T2)] .
+  eq 2smt('!_[T]) = 'not_[2smt(T)] .
+
+ ceq 2smt(C) = C if getType(C) == ('Integer).Sort .
+ ceq 2smt(C) = qid(string(getName(C)) + ":Integer") if getType(C) == ('Id).Sort .
+ 
+endm
+
+mod SUBST is
+  protecting INTEGER + META-LEVEL .
+
+  var IC IE IE1 IE2 XIE YIE : Integer .
+  vars P P' Q Q' P1 P2 Q1 Q2  : Boolean .
+
+  op _`[_/_`] : Integer Integer Integer -> Integer [prec 51]  .
+ ceq IC [ IE / XIE ] = IC if upTerm(IC) :: Constant  .
+  eq XIE [ IE / XIE ] = IE .
+ ceq YIE [ IE / XIE ] = YIE  if (upTerm(YIE) :: Variable) and (XIE =/= YIE) .
+  eq (IE1 + IE2)[ IE / XIE ] = (IE1 [ IE / XIE ]) + (IE2 [ IE / XIE ]) . 
+  eq (IE1 - IE2)[ IE / XIE ] = (IE1 [ IE / XIE ]) - (IE2 [ IE / XIE ]) . 
+  eq (IE1 * IE2)[ IE / XIE ] = (IE1 [ IE / XIE ]) * (IE2 [ IE / XIE ]) . 
+  eq (IE1 div IE2)[ IE / XIE ] = (IE1 [ IE / XIE ]) div (IE2 [ IE / XIE ]) .  
+  
+
+  op _`[_/_`] : Boolean Boolean Boolean -> Boolean [prec 51]  .
+  op _`[_/_`] : Boolean Integer Integer -> Boolean [prec 51]  .
+  eq (P and Q)[ P' / Q' ] = (P [ P' / Q' ]) and (Q [ P' / Q' ]) .
+  eq (P or Q)[ P' / Q' ] = (P [ P' / Q' ]) or (Q [ P' / Q' ]) .
+  eq (P xor Q)[ P' / Q' ] = (P [ P' / Q' ]) xor (Q [ P' / Q' ]) .
+  eq (P implies Q)[ P' / Q' ] = (P [ P' / Q' ]) implies (Q [ P' / Q' ]) .
+  eq (not P)[ P' / Q' ] = not (P [ P' / Q' ]) .
+  
+  eq (P and Q)[ IE / XIE ] = (P [ IE / XIE ]) and (Q [ IE / XIE ]) .
+  eq (P or Q)[ IE / XIE ] = (P [ IE / XIE ]) or (Q [ IE / XIE ]) .
+  eq (P xor Q)[ IE / XIE ] = (P [ IE / XIE ]) xor (Q [ IE / XIE ]) .
+  eq (P implies Q)[ IE / XIE ] = (P [ IE / XIE ]) implies (Q [ IE / XIE ]) .
+  eq (not P)[ IE / XIE ] = not (P [ IE / XIE ]) .
+  
+  eq (IE1 === IE2)[ IE / XIE ] = (IE1 [ IE / XIE ]) === (IE2 [ IE / XIE ]) . 
+  eq (IE1 =/== IE2)[ IE / XIE ] = (IE1 [ IE / XIE ]) =/== (IE2 [ IE / XIE ]) . 
+  eq (IE1 < IE2)[ IE / XIE ] = (IE1 [ IE / XIE ]) < (IE2 [ IE / XIE ]) .
+  eq (IE1 <= IE2)[ IE / XIE ] = (IE1 [ IE / XIE ]) <= (IE2 [ IE / XIE ]) .
+  eq (IE1 >= IE2)[ IE / XIE ] = (IE1 [ IE / XIE ]) >= (IE2 [ IE / XIE ]) .
+  eq (IE1 > IE2)[ IE / XIE ] = (IE1 [ IE / XIE ]) > (IE2 [ IE / XIE ]) .
+
+endm
+
+
+
+*** set include BOOLEAN on .
