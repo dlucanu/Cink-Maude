@@ -1,9 +1,12 @@
 # Cink-maude
 
+Various formal specifications of a very simple programming language (Cink) in Maude, including big-step semantics, smal--step semantics, symbolic execution, and Floyd-Hoare logic.
+
+
 High-level documentation for the Maude repository and the contained modules.
 
 ## 🚀 Purpose
-This repository provides a small imperative language core (CinK) with:
+This repository provides a small imperative language core (Cink) with:
 - syntax, expressions, statements, functions
 - concrete operational semantics (small-step + big-step)
 - symbolic execution plus SMT support
@@ -41,18 +44,3 @@ This repository provides a small imperative language core (CinK) with:
 - `floyd-hoare-logic/tableaux.maude`: tableau-based reasoning infrastructure
 - `floyd-hoare-logic/smt-test.maude`: sample verification tests using SMT + semantics
 
-## 🧪 How to run
-From repository root with Maude installed:
-
-```
-maude -no-prelude cink-syntax.maude cink-programs.maude cink-smallstep/cink-smallstep.maude
-maude -no-prelude cink-syntax.maude cink-programs.maude cink-bigstep/cink-bigstep.maude
-maude -no-prelude cink-syntax.maude cink-programs.maude symbolics/... 
-```
-
-(Use `load`/`red` commands inside Maude for strategy exploration.)
-
-## 📌 Notes
-- Many rules in small-step and big-step realize arithmetic and control constructs in style of a classical imperative interpreter (assignment, if/while, blocks, function declarations)
-- Symbolic engine lifts configurations with a `PC` (path condition) that uses `SMT-CONV` for satisfiability checks
-- No standardized README existed before; this document gives entry-level guidance and module relationships
